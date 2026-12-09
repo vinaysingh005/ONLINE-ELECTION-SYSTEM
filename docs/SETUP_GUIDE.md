@@ -55,7 +55,26 @@ cd backend
 mvn spring-boot:run
 ```
 
-Or run with the embedded H2 MySQL-compatibility profile (no MySQL daemon required for evaluation):
+Or run with the **Supabase PostgreSQL** profile (`election` schema):
+
+1. Open your Supabase project (`TRIPORA` / `qohfjsqtqsjqubaohvqo`) in the Supabase Dashboard and click **Connect** &rarr; **Session pooler** (port `5432`, IPv4 compatible; do not use transaction pooler port `6543` with Hibernate).
+2. Set environment variables (in `.env` or your shell — never commit credentials):
+
+```powershell
+$env:SPRING_PROFILES_ACTIVE="supabase"
+$env:SUPABASE_DB_HOST="<your-session-pooler-host>"
+$env:SUPABASE_DB_USERNAME="postgres.qohfjsqtqsjqubaohvqo"
+$env:SUPABASE_DB_PASSWORD="<your-supabase-db-password>"
+```
+
+3. Start the backend (`election.*` tables are already migrated in Supabase):
+
+```bash
+cd backend
+mvn spring-boot:run
+```
+
+Or run with the embedded H2 MySQL-compatibility profile (no external database required for evaluation):
 
 ```bash
 cd backend
