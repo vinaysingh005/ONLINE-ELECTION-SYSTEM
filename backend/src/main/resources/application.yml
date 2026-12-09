@@ -1,0 +1,53 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: online-election-system
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:mysql}
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:online_election_db}?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    username: ${DB_USERNAME:election_user}
+    password: ${DB_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 15
+      minimum-idle: 3
+      connection-timeout: 30000
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+        format_sql: false
+        jdbc:
+          time_zone: UTC
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:dev-only-insecure-default-jwt-secret-key-please-override-in-env-at-least-64-chars}
+    expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000}
+  upload:
+    dir: ${UPLOAD_DIR:./uploads}
+  rate-limit:
+    auth-requests-per-minute: 30
+    vote-requests-per-minute: 15
+  demo:
+    seed-enabled: ${DEMO_SEED_ENABLED:true}
+    admin-email: ${DEMO_ADMIN_EMAIL:admin@election.local}
+    admin-password: ${DEMO_ADMIN_PASSWORD:DemoAdmin!2026}
+    voter-password: ${DEMO_VOTER_PASSWORD:DemoVoter!2026}
+
+logging:
+  level:
+    com.election.system: INFO
+    org.springframework.security: WARN

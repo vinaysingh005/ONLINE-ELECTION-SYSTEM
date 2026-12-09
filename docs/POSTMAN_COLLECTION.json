@@ -1,0 +1,101 @@
+{
+  "info": {
+    "name": "Advanced Online Election System API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080/api" },
+    { "key": "adminToken", "value": "" },
+    { "key": "voterToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth - Register Voter",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/auth/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fullName\": \"Postman Test Voter\",\n  \"email\": \"postman.voter@example.com\",\n  \"password\": \"StrongPass123\",\n  \"dateOfBirth\": \"1998-04-12\",\n  \"nationalIdLast4\": \"5678\",\n  \"phone\": \"+1-555-0188\",\n  \"address\": \"Campus North\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Auth - Login Admin",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"admin@election.local\",\n  \"password\": \"DemoAdmin!2026\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Auth - Login Voter",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"alice.voter@election.local\",\n  \"password\": \"DemoVoter!2026\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Public - Overview",
+      "request": { "method": "GET", "url": "{{baseUrl}}/public/overview" }
+    },
+    {
+      "name": "Admin - Dashboard Stats",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+        "url": "{{baseUrl}}/admin/dashboard"
+      }
+    },
+    {
+      "name": "Admin - Verify Voter Eligibility",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/admin/voters/1/eligibility",
+        "body": { "mode": "raw", "raw": "{\n  \"eligibilityStatus\": \"VERIFIED\"\n}" }
+      }
+    },
+    {
+      "name": "Voter - Check Eligibility",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{voterToken}}" }],
+        "url": "{{baseUrl}}/votes/eligibility"
+      }
+    },
+    {
+      "name": "Voter - Cast Vote",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{voterToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/votes/cast",
+        "body": { "mode": "raw", "raw": "{\n  \"electionId\": 1,\n  \"candidateId\": 1\n}" }
+      }
+    },
+    {
+      "name": "Results - Get Analytics",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+        "url": "{{baseUrl}}/results/2/analytics"
+      }
+    }
+  ]
+}
