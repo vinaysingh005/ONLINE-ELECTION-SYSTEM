@@ -1,6 +1,6 @@
 # CivicVote — Advanced Online Election System
 
-A complete, full-stack **Online Election System** built with **Java 21**, **Spring Boot 3**, **Spring Security + JWT**, **MySQL 8**, and **React (Vite + Tailwind CSS + Recharts)**.
+A complete, full-stack **Online Election System** built with **Java 21**, **Spring Boot 3**, **Spring Security + JWT**, **Supabase PostgreSQL / MySQL 8**, and **React (Vite + Tailwind CSS + Recharts)**.
 
 > **Academic Demonstration Notice:** This project implements a clearly documented simulated election workflow for educational and institutional demonstration purposes. It does **not** claim legal certification, cryptographic end-to-end verifiability, or tamper-proof public election security. See [Database Design & Security Limitations](docs/DATABASE_DESIGN.md) for details.
 
@@ -27,7 +27,7 @@ flowchart LR
     Filter --> Ctrl["Spring Boot 3 REST Controllers"]
     Ctrl --> Svc["Transactional Services & RBAC"]
     Svc --> Repo["Spring Data JPA / Hibernate"]
-    Repo --> DB[("MySQL 8 Database")]
+    Repo --> DB[("Supabase PostgreSQL / MySQL 8")]
     Svc --> Uploads["Local /uploads Storage"]
 ```
 
@@ -55,41 +55,149 @@ flowchart TD
 
 ```text
 online-election-system/
-├── backend/                  # Java 21 + Spring Boot 3 REST API
-├── frontend/                 # React + Vite + Tailwind CSS + Recharts
-├── database/                 # MySQL 8 schema.sql & sample-data.sql
-├── docs/                     # API docs, DB design, Setup guide, Postman collection
-├── .env.example              # Environment configuration template
+├── backend/                                        # Java 21 + Spring Boot 3 REST API
+│   └── src/main/resources/
+│       ├── application.yml                         # Default MySQL 8 & security configuration
+│       ├── application-supabase.yml                # Supabase PostgreSQL (`election` schema) profile
+│       └── application-dev.yml                     # Embedded H2 (MySQL mode) local evaluation profile
+├── frontend/                                       # React + Vite + Tailwind CSS + Recharts
+├── database/
+│   ├── migrations/
+│   │   ├── 001_create_election_schema.sql          # Supabase Postgres schema, tables, indexes, constraints & RLS
+│   │   └── 002_seed_roles_and_sample_catalog.sql   # Idempotent Postgres roles & sample candidates seed
+│   ├── supabase-postgres-schema.sql                # Consolidated Supabase PostgreSQL DDL
+│   ├── schema.sql                                  # Normalized MySQL 8 schema DDL
+│   └── sample-data.sql                             # MySQL 8 idempotent roles & sample candidates seed
+├── docs/                                           # API docs, DB design, Setup guide, Postman collection
+├── .env.example                                    # Environment variable template (no real secrets)
 └── README.md
 ```
 
 ---
 
-## 5. Quick Start
+## 5. Complete Database Setup Instructions
 
-See [docs/SETUP_GUIDE.md](docs/SETUP_GUIDE.md) for complete instructions.
+All database credentials and JWT secrets are loaded from environment variables (never commit `.env` or real credentials to GitHub). Start by copying the template:
 
-1. Copy `.env.example` to `.env` and configure MySQL credentials & `JWT_SECRET`.
-2. Initialize MySQL (`database/schema.sql`) or run backend with `-Dspring-boot.run.profiles=dev` for embedded H2 MySQL-mode testing.
-3. Start backend: `cd backend && mvn spring-boot:run`
-4. Start frontend: `cd frontend && npm install && npm run dev`
-5. Open `http://localhost:5173`.
+```bash
+cp .env.example .env
+```
+
+### Database Schema Inventory (12 Tables)
+
+| Table | Purpose | Key Indexes & Constraints |
+| --- | --- | --- |
+| `roles` | Authorization roles (`ROLE_ADMIN`, `ROLE_VOTER`) | `UNIQUE(name)` |
+| `users` | Login accounts & account status (`PENDING`, `ACTIVE`, `SUSPENDED`, `REJECTED`) | `UNIQUE(email)`, `idx_users_status` |
+| `user_roles` | Many-to-many user-role mapping | Composite PK `(user_id, role_id)`, `idx_user_roles_role_id` |
+| `voters` | Voter profile, generated `voter_id_number`, and eligibility verification state | `UNIQUE(user_id)`, `UNIQUE(voter_id_number)`, `idx_voters_eligibility`, `idx_voters_verified_by` |
+| `elections` | Election schedule, lifecycle status, and result publication flag | `CHECK(end_date > start_date)`, `idx_elections_status`, `idx_elections_window`, `idx_elections_created_by` |
+| `candidates` | Candidate profiles, party/group, biography, and manifesto | `idx_candidates_status` |
+| `election_candidates` | Ballot assignments & ballot numbers per election | `UNIQUE(election_id, candidate_id)`, `UNIQUE(election_id, ballot_number)`, `idx_ec_election_status`, `idx_ec_candidate_id` |
+| `voter_election_status` | Voter participation ledger (`has_voted`, `voted_at`, `receipt_code`) — no candidate choice | `UNIQUE(voter_id, election_id)`, `UNIQUE(receipt_code)`, `idx_ves_election_voted` |
+| `votes` | Decoupled ballot box (`election_id`, `candidate_id`, `ballot_token_hash`) — omits `voter_id`/`user_id` | `UNIQUE(ballot_token_hash)`, `idx_votes_election_candidate`, `idx_votes_candidate_id`, `idx_votes_cast_at` |
+| `audit_logs` | Immutable security & governance activity log | `idx_audit_action`, `idx_audit_created_at`, `idx_audit_actor_user_id` |
+| `notifications` | User-facing eligibility and voting notifications | `idx_notifications_user_read` |
+| `password_reset_tokens` | SHA-256 hashed password reset tokens with expiration | `UNIQUE(token_hash)`, `idx_prt_expires`, `idx_prt_user_id` |
+
+See [docs/DATABASE_DESIGN.md](docs/DATABASE_DESIGN.md) for the full Entity Relationship Diagram (ERD) and ballot-separation security notes.
 
 ---
 
-## 6. Local Demo Accounts (Change Before Any Deployment)
+### Option A: Supabase PostgreSQL (Cloud Hosted, `supabase` Profile)
 
-When `DEMO_SEED_ENABLED=true` on first startup, `DataInitializer` seeds local demonstration accounts using the values configured in your environment (`DEMO_ADMIN_PASSWORD` / `DEMO_VOTER_PASSWORD`):
+This project supports hosting all tables inside an isolated private PostgreSQL schema (`election`) with Row Level Security (RLS) enabled on every table.
 
-| Role | Email | Default Local Env Password | Notes |
+1. **Apply Migrations in Supabase SQL Editor** (or via Supabase CLI/MCP):
+   - Run [database/migrations/001_create_election_schema.sql](database/migrations/001_create_election_schema.sql)
+   - Run [database/migrations/002_seed_roles_and_sample_catalog.sql](database/migrations/002_seed_roles_and_sample_catalog.sql)
+2. **Get Connection Details**:
+   - In the Supabase Dashboard, click **Connect** &rarr; **Session pooler** (port `5432`, IPv4-compatible).
+   - *Important:* Do **not** use Transaction Pooler (port `6543`) because Hibernate/JPA uses server-side prepared statements.
+3. **Configure Environment Variables** (in `.env` or your shell — never commit credentials):
+   ```powershell
+   $env:SPRING_PROFILES_ACTIVE="supabase"
+   $env:SUPABASE_DB_HOST="<your-region>.pooler.supabase.com"
+   $env:SUPABASE_DB_PORT="5432"
+   $env:SUPABASE_DB_NAME="postgres"
+   $env:SUPABASE_DB_USERNAME="postgres.<your-project-ref>"
+   $env:SUPABASE_DB_PASSWORD="<your-supabase-db-password>"
+   $env:JWT_SECRET="<at-least-64-char-random-secret>"
+   ```
+4. **Start the Backend**:
+   ```bash
+   cd backend
+   mvn spring-boot:run
+   ```
+
+---
+
+### Option B: MySQL 8 (Default `mysql` Profile)
+
+1. **Create Database & Apply Schema + Seed Scripts**:
+   ```bash
+   mysql -u root -p < database/schema.sql
+   mysql -u root -p < database/sample-data.sql
+   ```
+2. **Create Dedicated DB User & Set Environment Variables**:
+   ```sql
+   CREATE USER IF NOT EXISTS 'election_user'@'localhost' IDENTIFIED BY '<strong-password>';
+   GRANT ALL PRIVILEGES ON online_election_db.* TO 'election_user'@'localhost';
+   FLUSH PRIVILEGES;
+   ```
+   ```powershell
+   $env:SPRING_PROFILES_ACTIVE="mysql"
+   $env:DB_HOST="localhost"
+   $env:DB_PORT="3306"
+   $env:DB_NAME="online_election_db"
+   $env:DB_USERNAME="election_user"
+   $env:DB_PASSWORD="<strong-password>"
+   $env:JWT_SECRET="<at-least-64-char-random-secret>"
+   ```
+3. **Start the Backend**:
+   ```bash
+   cd backend
+   mvn spring-boot:run
+   ```
+
+---
+
+### Option C: Local Embedded H2 Evaluation (`dev` Profile)
+
+Run without any external database server (uses H2 in MySQL compatibility mode):
+
+```bash
+cd backend
+mvn spring-boot:run -Dspring-boot.run.profiles=dev
+```
+
+---
+
+### Running the Frontend
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173`.
+
+---
+
+## 6. Local Demo Accounts & Seeding
+
+When `DEMO_SEED_ENABLED=true` on first startup with an empty `users` table, `DataInitializer` automatically seeds sample elections, candidates, ballots, and demo accounts using BCrypt hashes generated from your `DEMO_ADMIN_PASSWORD` and `DEMO_VOTER_PASSWORD` environment variables (never hardcoded in SQL):
+
+| Role | Email | Env Variable Controlling Password | Notes |
 | --- | --- | --- | --- |
-| **Admin** | `admin@election.local` | `DemoAdmin!2026` | Full governance & publishing access |
-| **Verified Voter** | `alice.voter@election.local` | `DemoVoter!2026` | Verified; has not yet voted in the active 2026 Student Council election |
-| **Pending Voter** | `sofia.pending@election.local` | `DemoVoter!2026` | Pending verification in Admin Voter Registry |
+| **Admin** | `admin@election.local` | `DEMO_ADMIN_PASSWORD` | Full governance & publishing access |
+| **Verified Voter** | `alice.voter@election.local` | `DEMO_VOTER_PASSWORD` | Verified; has not yet voted in the active election |
+| **Pending Voter** | `sofia.pending@election.local` | `DEMO_VOTER_PASSWORD` | Pending verification in Admin Voter Registry |
 
 ---
 
-## 7. Testing
+## 7. Testing & Documentation
 
 - **Backend Unit & Integration Tests (JUnit 5 + Mockito + MockMvc)**:
   ```bash

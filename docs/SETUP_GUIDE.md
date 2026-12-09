@@ -57,13 +57,14 @@ mvn spring-boot:run
 
 Or run with the **Supabase PostgreSQL** profile (`election` schema):
 
-1. Open your Supabase project (`TRIPORA` / `qohfjsqtqsjqubaohvqo`) in the Supabase Dashboard and click **Connect** &rarr; **Session pooler** (port `5432`, IPv4 compatible; do not use transaction pooler port `6543` with Hibernate).
-2. Set environment variables (in `.env` or your shell — never commit credentials):
+1. Open your Supabase project in the Supabase Dashboard and click **Connect** &rarr; **Session pooler** (port `5432`, IPv4 compatible; do not use transaction pooler port `6543` with Hibernate).
+2. Run [database/migrations/001_create_election_schema.sql](../database/migrations/001_create_election_schema.sql) and [database/migrations/002_seed_roles_and_sample_catalog.sql](../database/migrations/002_seed_roles_and_sample_catalog.sql) in the Supabase SQL Editor (if not already applied).
+3. Set environment variables (in `.env` or your shell — never commit credentials):
 
 ```powershell
 $env:SPRING_PROFILES_ACTIVE="supabase"
 $env:SUPABASE_DB_HOST="<your-session-pooler-host>"
-$env:SUPABASE_DB_USERNAME="postgres.qohfjsqtqsjqubaohvqo"
+$env:SUPABASE_DB_USERNAME="postgres.<your-project-ref>"
 $env:SUPABASE_DB_PASSWORD="<your-supabase-db-password>"
 ```
 
